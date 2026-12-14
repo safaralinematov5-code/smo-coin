@@ -404,6 +404,9 @@ body.editing #bg{outline:none}
 <input type="file" id="picker" accept="image/*" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
 
 <script>
+var SUPA_URL='https://vzlogyxigjqygcycwknr.supabase.co';
+var SUPA_KEY='sb_publishable_ovbqoYdbHPTENb7fm0hLLg_4lAQ81gN';
+
 /* ===== 0. DOM qurish (menyu, oboylar, tugmalar) ===== */
 function $(i){return document.getElementById(i)}
 var BACK_SVG='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
@@ -680,7 +683,6 @@ var ADMIN_DEMO=false;            // true: Telegramdan tashqarida siz admin bo'la
 var API_BASE='';try{if(!API_BASE)API_BASE=localStorage.getItem('adm_api')||''}catch(e){}
 if(API_BASE==='auto')API_BASE=/^https?:/.test(location.origin)?location.origin:'';
 /* SUPABASE: o'z serveringiz (API_BASE) bo'lmasa, sozlamalar va rasmlar Supabase'da saqlanadi */
-var SUPA_URL='https://vzlogyxigjqygcycwknr.supabase.co',SUPA_KEY='sb_publishable_ovbqoYdbHPTENb7fm0hLLg_4lAQ81gN';
 var SUPA_FN='clever-handler';   /* Supabase'dagi funksiya nomi (URL oxiridagi nom) */
 var SUPA=!!(SUPA_URL&&SUPA_KEY&&!API_BASE);if(SUPA)API_BASE=SUPA_URL;  // bot serveri manzili, masalan https://api.mening-domenim.uz  (bo'sh = sinov rejimi)
 var BOT_USERNAME='',APP_NAME='';  // admin Referal bo'limida yozadi
