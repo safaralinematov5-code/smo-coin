@@ -403,11 +403,9 @@ body.editing #bg{outline:none}
 </div>
 <input type="file" id="picker" accept="image/*" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 var SUPA_URL='https://vzlogyxigjqygcycwknr.supabase.co';
 var SUPA_KEY='sb_publishable_ovbqoYdbHPTENb7fm0hLLg_4lAQ81gN';
-const supabase = window.supabase.createClient(SUPA_URL, SUPA_KEY);
 
 /* ===== 0. DOM qurish (menyu, oboylar, tugmalar) ===== */
 function $(i){return document.getElementById(i)}
