@@ -1479,7 +1479,7 @@ ADM.rating={
     s.forEach(function(r,i){if(!rk&&r.name&&(r.name===fullName||(tu.username&&r.name==='@'+tu.username)))rk=i+1});
     window.setRating(s.slice(0,50).map(function(r){return {name:r.name,coins:r.coins,photo:r.photo||''}}),rk);
   },
-  note:"Reyting ro'yxatini o'zingiz yozasiz, tanga bo'yicha o'zi saralanadi (eng ko'pi birinchi). Har 5-6 soatda yangilab turing: o'zgartirgach Hammaga bir xil ko'rinsin → Kodni tayyorlash orqali yangi matnni saytga joylang."
+  note:"Reyting ro'yxatini o'zingiz yozasiz, tanga bo'yicha o'zi saralanadi (eng ko'pi birinchi). Supabase/server sozlangan bo'lsa, saqlangach boshqalarga ham yuboriladi."
 };
 function skinCirc(id){return '<span class="pkimg slot" data-slot="skin_'+esc(id)+'" style="width:36px;height:36px;margin:0;flex:none"><span class="fb"><i class="shape-circle"></i></span><img alt=""></span>'}
 function admCrud(k){
@@ -2050,7 +2050,7 @@ $('admReset').addEventListener('click',function(){
 /* ===== 14. BOSHLANISH ===== */
 
 /* ===== HAMMA TELEFONGA TARQALISH: admin sozlamalari va rasmlar serverda saqlanadi ===== */
-var PUB_KEYS={sub:1,tasks:1,auction:1,chest:1,pack:1,skin:1,tracks:1,admins:1,blocked:1},CFG_REV=0,lastPush=0,pushBusy=0,CFG_IMGS={};
+var PUB_KEYS={sub:1,tasks:1,auction:1,chest:1,pack:1,skin:1,rating:1,tracks:1,admins:1,blocked:1},CFG_REV=0,lastPush=0,pushBusy=0,CFG_IMGS={};
 function srvUrl(u){return /^https?:/.test(u)?u:API_BASE+u}
 function pushCfg(k,v){
   if(!API_BASE||!isAdmin||typeof PUB_KEYS==='undefined')return;
@@ -2102,7 +2102,7 @@ function refundOutbid(){
 }
 function applyCfg(j){
   var d=j.data||{};
-  ['sub','tasks','auction','chest','pack','skin'].forEach(function(k){if(d[k]!==undefined){try{localStorage.setItem('adm_'+k,JSON.stringify(d[k]))}catch(e){}}});
+  ['sub','tasks','auction','chest','pack','skin','rating'].forEach(function(k){if(d[k]!==undefined){try{localStorage.setItem('adm_'+k,JSON.stringify(d[k]))}catch(e){}}});
   if(d.admins!==undefined){try{localStorage.setItem('adm_admins',JSON.stringify(d.admins))}catch(e){}recheckAdmin()}
   if(d.tracks!==undefined){try{localStorage.setItem('adm_tracks',JSON.stringify(d.tracks))}catch(e){}loadTracks()}
   if(d.card!==undefined)try{localStorage.setItem('adm_card',JSON.stringify(d.card))}catch(e){}
@@ -2122,7 +2122,7 @@ function applyCfg(j){
   // ro'yxatlar
   SKINS=getList('skin');recalc();
   var sb=getList('sub'),tk=getList('tasks'),pk=getList('pack');
-  ADM.sub.apply(sb);ADM.tasks.apply(tk);ADM.pack.apply(pk);
+  ADM.sub.apply(sb);ADM.tasks.apply(tk);ADM.pack.apply(pk);ADM.rating.apply(getList('rating'));
   CHESTS=getList('chest');
   var srvLots=getList('auction'),old=LOTS||[];
   if(API_BASE){BIDS={};Object.keys(d).forEach(function(k){if(k.indexOf('bid_')===0)BIDS[k.slice(4)]=d[k]});window.__lastCfg=j}
@@ -2164,7 +2164,7 @@ function pollCfg(){
   return api('/api/config?rev='+CFG_REV).then(function(j){
     if(!j||j.same||!j.data)return;
     CFG_REV=j.rev;
-    if(isAdmin){if(cfgFirst){cfgFirst=false;var sub={};['sub','tasks','auction','chest','pack','skin'].forEach(function(k){if(j.data[k]!==undefined&&!getList(k).length)sub[k]=j.data[k]});['card','bot','app','ref'].forEach(function(k){if(j.data[k]!==undefined&&!localStorage.getItem('adm_'+k))sub[k]=j.data[k]});applyCfg({data:sub,images:j.images});uploadLocalOnce(j)}return}   // admin o'zi manba
+    if(isAdmin){if(cfgFirst){cfgFirst=false;var sub={};['sub','tasks','auction','chest','pack','skin','rating'].forEach(function(k){if(j.data[k]!==undefined&&!getList(k).length)sub[k]=j.data[k]});['card','bot','app','ref'].forEach(function(k){if(j.data[k]!==undefined&&!localStorage.getItem('adm_'+k))sub[k]=j.data[k]});applyCfg({data:sub,images:j.images});uploadLocalOnce(j)}return}   // admin o'zi manba
     applyCfg(j);
   }).catch(function(){});
 }
