@@ -573,10 +573,13 @@ $('coinBtn').addEventListener('pointerdown',function(e){
   if(EDIT)return;
   checkNewDay();
   if(state.energy<1){toast('Bugungi limit tugadi. Yangilanishiga: '+leftText());return}
-  state.balance+=state.perTap;state.energy-=1;
-  coinFx(e);pop(e.clientX,e.clientY,'+'+state.perTap);sfx('tap');
+  var serverTap=!!(SUPA&&tu&&tu.id),tapReward=serverTap?1:state.perTap;
+  if(!serverTap)state.balance+=state.perTap;
+  state.energy-=1;
+  coinFx(e);pop(e.clientX,e.clientY,'+'+tapReward);sfx('tap');
   if(navigator.vibrate)navigator.vibrate(10);
   render();
+  if(serverTap&&window.queueServerTap)window.queueServerTap();
 });
 setInterval(checkNewDay,1000);
 
@@ -684,7 +687,9 @@ var API_BASE='';try{if(!API_BASE)API_BASE=localStorage.getItem('adm_api')||''}ca
 if(API_BASE==='auto')API_BASE=/^https?:/.test(location.origin)?location.origin:'';
 /* SUPABASE: o'z serveringiz (API_BASE) bo'lmasa, sozlamalar va rasmlar Supabase'da saqlanadi */
 var SUPA_FN='clever-handler';   /* Supabase'dagi funksiya nomi (URL oxiridagi nom) */
-var SUPA=!!(SUPA_URL&&SUPA_KEY&&!API_BASE);if(SUPA)API_BASE=SUPA_URL;  // bot serveri manzili, masalan https://api.mening-domenim.uz  (bo'sh = sinov rejimi)
+var SUPA_WALLET_FN='wallet-transfer';
+var API_BASE_CLEAN=API_BASE.replace(/\/+$/,'');
+var SUPA=!!(SUPA_URL&&SUPA_KEY&&(!API_BASE_CLEAN||API_BASE_CLEAN===SUPA_URL));if(SUPA)API_BASE=SUPA_URL;  // bot serveri manzili, masalan https://api.mening-domenim.uz  (bo'sh = sinov rejimi)
 var BOT_USERNAME='',APP_NAME='';  // admin Referal bo'limida yozadi
 try{BOT_USERNAME=localStorage.getItem('adm_bot')||'';APP_NAME=localStorage.getItem('adm_app')||''}catch(e){}
 var TAKEN={};
@@ -779,9 +784,9 @@ $('sendBtn').addEventListener('click',function(){
   if(typeof SEND_HOOK!=='function'&&!exists){toast('Bu ID mavjud emas');return}
   if(amt<MIN_SEND){toast('Minimal miqdor: '+MIN_SEND);return}
   if(amt>state.balance){toast('Balans yetarli emas');return}
-  function finish(){state.balance-=amt;sendTo.value='';sendAmt.value='';render();sendPrev.style.display='none'}
+  function finish(serverBalance){state.balance=(typeof serverBalance==='number'&&isFinite(serverBalance))?serverBalance:state.balance-amt;sendTo.value='';sendAmt.value='';render();sendPrev.style.display='none'}
   if(typeof SEND_HOOK==='function'){
-    SEND_HOOK(to,amt,function(ok,msg,pr){if(ok){finish();showPayMsg('✅',fmt(amt)+' tanga yuborildi',(pr&&pr.name?pr.name+(pr.username?' @'+pr.username:''):to))}else toast(msg||'Bu ID mavjud emas')});
+    SEND_HOOK(to,amt,function(ok,msg,pr){if(ok){finish(pr&&pr.balance);showPayMsg('✅',fmt(amt)+' tanga yuborildi',(pr&&pr.name?pr.name+(pr.username?' @'+pr.username:''):to))}else toast(msg||'Bu ID mavjud emas')});
   } else {finish();toast('Sinov: '+fmt(amt)+' tanga → '+to+' (server ulanmagan)')}
 });
 
@@ -2174,6 +2179,10 @@ function supaFn(b){
   b.initData=(tg&&tg.initData)||'';
   return fetch(SUPA_URL+'/functions/v1/'+SUPA_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_KEY},body:JSON.stringify(b)}).then(function(r){return r.json()});
 }
+function supaWalletFn(b){
+  b.initData=(tg&&tg.initData)||'';
+  return fetch(SUPA_URL+'/functions/v1/'+SUPA_WALLET_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_KEY},body:JSON.stringify(b)}).then(function(r){return r.json()});
+}
 function supaCfg(revIn){
   return fetch(SUPA_URL+'/rest/v1/smo_config?select=key,value,updated_at',{headers:{apikey:SUPA_KEY}}).then(function(r){return r.json()}).then(function(rows){
     if(!Array.isArray(rows))return {error:'Supabase javobi noto\'g\'ri'};
@@ -2208,6 +2217,10 @@ function api(path,body){
     if(path==='/api/check-sub')return supaFn({action:'checksub'});
     if(path==='/api/admin/config')return supaFn({action:'save',key:body.key,value:body.value});
     if(path==='/api/admin/image')return supaFn(body.remove?{action:'image',key:body.key,remove:true}:{action:'image',key:body.key,data:body.data});
+    if(path==='/api/lookup')return supaWalletFn({action:'lookup',id:body.id});
+    if(path==='/api/send')return supaWalletFn({action:'send',to:body.to,amt:body.amt,transferId:body.transferId});
+    if(path==='/api/me')return supaWalletFn({action:'wallet'});
+    if(path==='/api/tap')return supaWalletFn({action:'tap',count:body.count});
     if(path==='/api/admin/stats')return supaFn({action:'whoami'}).then(function(j){return j&&j.admin?{error:"Statistika Supabase rejimida hali yo'q"}:j});
     return Promise.resolve({error:'Bu amal Supabase rejimida mavjud emas'});
   }
@@ -2239,6 +2252,56 @@ if(API_BASE){
       }).catch(function(){meBusy=false});
     };
     setInterval(function(){if(!document.hidden)pollMe()},8000);setTimeout(pollMe,1500);
+  } else {
+    var walletBusy=false,walletReady=false,tapPending=0,tapBusy=false,tapTimer=0;
+    function applyWallet(j){
+      if(!j||!j.ok)return false;
+      if(state.legacyBalance==null&&state.balance>0)state.legacyBalance=state.balance;
+      state.myId=String(j.appId);state.idLocked=true;state.tgId=tu.id;
+      state.balance=Number(j.balance)||0;
+      state.max=200;state.perTap=1;
+      if(j.energy!=null)state.energy=Number(j.energy);
+      if($('regId'))$('regId').textContent=state.myId;
+      walletReady=true;render();return true;
+    }
+    window.setLookupHook(function(id,cb){
+      if(!tu||!tu.id){cb(false,null,"Telegram ilovasini ichidan oching");return}
+      api('/api/lookup',{id:id}).then(function(j){cb(!!(j&&j.ok),j,j&&j.error)}).catch(function(){cb(false,null,"Server bilan aloqa yo'q")});
+    });
+    window.setSendHook(function(to,amt,cb){
+      if(!tu||!tu.id){cb(false,"Telegram ilovasini ichidan oching");return}
+      var transferId=crypto.randomUUID?crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));
+      api('/api/send',{to:to,amt:amt,transferId:transferId}).then(function(j){if(j&&j.ok)cb(true,'',j);else cb(false,(j&&j.error)||'Yuborilmadi')}).catch(function(){cb(false,"Server bilan aloqa yo'q")});
+    });
+    window.queueServerTap=function(){
+      tapPending=Math.min(200,tapPending+1);
+      clearTimeout(tapTimer);tapTimer=setTimeout(flushServerTaps,400);
+    };
+    function flushServerTaps(){
+      if(tapBusy||!tapPending||!tu||!tu.id)return;
+      tapBusy=true;var count=tapPending;tapPending=0;
+      api('/api/tap',{count:count}).then(function(j){
+        if(j&&j.ok)applyWallet(j);
+        else{
+          if(j&&j.balance!=null){state.balance=Number(j.balance)||0;if(j.energy!=null)state.energy=Number(j.energy);render()}
+          toast((j&&j.error)||"Tanga serverga yozilmadi");
+        }
+      }).catch(function(){tapPending=Math.min(200,tapPending+count);toast("Tanga serverga yozilmadi: internetni tekshiring")}).then(function(){
+        tapBusy=false;if(tapPending)tapTimer=setTimeout(flushServerTaps,700);
+      });
+    }
+    window.pollMe=function(){
+      if(walletBusy||!tu||!tu.id)return;
+      walletBusy=true;
+      api('/api/me',{}).then(function(j){
+        if(!applyWallet(j)&&!walletReady)toast((j&&j.error)||"Server balansini yuklab bo'lmadi");
+      }).catch(function(){if(!walletReady)toast("Server bilan aloqa yo'q")}).then(function(){walletBusy=false});
+    };
+    if(tu&&tu.id){
+      if(state.legacyBalance==null&&state.balance>0)state.legacyBalance=state.balance;
+      state.balance=0;render();
+      setTimeout(window.pollMe,1000);setInterval(function(){if(!document.hidden)window.pollMe()},12000);
+    }
   }
   window.__cfgP=pollCfg();setInterval(pollCfg,15000);document.addEventListener('visibilitychange',function(){if(!document.hidden)pollCfg()});
   if(isAdmin&&!SUPA)window.setStatsHook(function(cb){api('/api/admin/stats',{}).then(cb).catch(function(){toast("Server bilan aloqa yo'q")})});

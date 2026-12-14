@@ -1,0 +1,2 @@
+[functions.wallet-transfer]
+verify_jwt = false
