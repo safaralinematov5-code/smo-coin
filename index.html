@@ -691,7 +691,7 @@ var TAKEN={};
 try{var tk=JSON.parse(localStorage.getItem('adm_taken')||'{}');Object.keys(tk).forEach(function(k){TAKEN[k]=true})}catch(e){}
 var isOwner=!!((ADMIN_TG_ID&&tu.id===ADMIN_TG_ID)||(ADMIN_DEMO&&!tu.id));
 if(PRESET&&!isOwner){try{
-  ['sub','tasks','auction','chest','pack','skin'].forEach(function(k){if(PRESET[k])localStorage.setItem('adm_'+k,JSON.stringify(PRESET[k]))});
+  ['sub','tasks','auction','chest','pack','skin','rating'].forEach(function(k){if(PRESET[k])localStorage.setItem('adm_'+k,JSON.stringify(PRESET[k]))});
   if(PRESET.card)localStorage.setItem('adm_card',JSON.stringify(PRESET.card));
   if(PRESET.bot!=null)localStorage.setItem('adm_bot',PRESET.bot);
   if(PRESET.app!=null)localStorage.setItem('adm_app',PRESET.app);
@@ -1812,7 +1812,7 @@ function admCloudBody(){
   $('clAll').onclick=function(){
     if(!API_BASE){st("❌ avval server manzilini yozing");return}
     var ok=0,bad=0,errMsg='',jobs=[];
-    ['sub','tasks','auction','chest','pack','skin'].forEach(function(k){jobs.push(function(){return api('/api/admin/config',{key:k,value:getList(k)})})});
+    ['sub','tasks','auction','chest','pack','skin','rating'].forEach(function(k){jobs.push(function(){return api('/api/admin/config',{key:k,value:getList(k)})})});
     if(isOwner)jobs.push(function(){return api('/api/admin/config',{key:'admins',value:getList('admins')})});
     jobs.push(function(){return api('/api/admin/config',{key:'tracks',value:getMeta().filter(function(x){return x.url})})});
     var c=getCard();if(c.num)jobs.push(function(){return api('/api/admin/config',{key:'card',value:c})});
@@ -2143,7 +2143,7 @@ function clearImgLocalView(k){
 }
 function uploadLocalOnce(srv){
   // admin: serverda yo'q bo'lgan ro'yxat va rasmlarni birinchi marta yuklab qo'yadi
-  ['sub','tasks','auction','chest','pack','skin'].forEach(function(k){if(srv.data[k]===undefined&&getList(k).length)pushCfg(k,getList(k))});
+  ['sub','tasks','auction','chest','pack','skin','rating'].forEach(function(k){if(srv.data[k]===undefined&&getList(k).length)pushCfg(k,getList(k))});
   var c=getCard();if(srv.data.card===undefined&&c.num)pushCfg('card',c);
   var keys={};Object.keys(IMAGES).forEach(function(k){keys[k]=1});
   document.querySelectorAll('[data-slot]').forEach(function(e){keys[e.dataset.slot]=1});
